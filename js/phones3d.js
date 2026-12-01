@@ -854,10 +854,11 @@ function radio(rig, p) {
 }
 
 const TIER = { brick: 'analog', car: 'analog', flip: 'analog', clam: 'digital', candybar: 'digital', slider: 'smart', touch: 'smart', modern: 'smart', phablet: 'smart', radio: 'analog', simon: 'digital' };
+const TIER_ID = { 'orbitel-901': 'digital' };   // Orbitel 901 外型像大哥大，但已經是 GSM 數位手機
 const SIM_IDS = ['nokia-3210', 'nokia-3310', 'siemens-s10', 'iphone', 'htc-dream', 'iphone4', 'iphone5s', 'iphone12', 'galaxy-note', 'galaxy-s24'];
 const PART_COLORS = {
   back: '#94a3b8', coil: '#f59e0b', battery: '#22c55e', camera: '#a855f7', antenna: '#eab308', sim: '#06b6d4', pen: '#f472b6', frame: '#64748b',
-  audio: '#fb923c', vib: '#f97316', board: '#10b981', shield: '#cbd5e1', heat: '#ef4444', membrane: '#38bdf8', display: '#3b82f6', sensor: '#c084fc', front: '#60a5fa'
+  audio: '#fb923c', vib: '#f97316', board: '#10b981', rf: '#14b8a6', subboard: '#34d399', flex: '#fbbf24', shield: '#cbd5e1', heat: '#ef4444', membrane: '#38bdf8', display: '#3b82f6', sensor: '#c084fc', front: '#60a5fa'
 };
 const rnd = (i) => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 
@@ -895,14 +896,15 @@ const SHAPE_PARTS = {
     front: ['前面板', '撥盤、旋鈕和話筒的插孔都在這一面。'],
     frame: ['機身骨架', '電台的框架，收發電路和電池都固定在這裡。'],
     battery: ['電池（BA-70／BA-80）', '專用電池有兩種：BA-70 約 6.8 公斤、可用約 20 至 25 小時；BA-80 輕約 2.7 公斤，但只能用約 12 至 15 小時。'],
-    board: ['收發電路', '把聲音轉成無線電波送出去、再把收到的訊號還原成聲音的電路，都在這一塊。']
+    board: ['收發電路（真空管）', '那時還沒有電晶體，放大訊號靠的是一支支玻璃真空管，插在金屬底盤上。真空管要先把燈絲燒熱才能工作，很耗電，所以電池又大又重。']
   },
   simon: {
     back: ['後殼', '塑膠後殼，機身又厚又重。'],
     front: ['前面板', '正面大半是觸控螢幕。'],
     frame: ['中框', '機身的骨架，電路板和電池固定在這裡。'],
     battery: ['電池', '續航很有限：通話約 1 小時，充電要 14 至 16 小時。'],
-    board: ['主機板', '電話、傳真、電子郵件和行事曆等功能的電路，都在這塊板子上。'],
+    board: ['主機板', '電話、傳真、電子郵件和行事曆等功能的電路，都在這塊板子上。可以看到四邊都有針腳的方形晶片，和插件、貼片零件混在一起。'],
+    battery: ['電池組', '幾顆圓柱電芯包在一起。續航很有限：通話約 1 小時，充電要 14 至 16 小時。'],
     display: ['單色觸控 LCD 模組', '160×293 像素的單色液晶，上面疊一層電阻式觸控層，壓下去才有反應。'],
     antenna: ['天線', '負責收發行動電話訊號。']
   }
@@ -943,29 +945,331 @@ function partInfo(id, p, tier) {
   const T = {
     back: () => backs[p.id] || (tier === 'analog' ? ['後殼', '塑膠後殼，用卡扣固定。拆開才看得到電池和電路。'] : ['後殼', '塑膠後殼，用卡扣固定在中框上。']),
     frame: () => (tier === 'smart' && p.id !== 'galaxy-note' && p.id !== 'htc-dream' ? ['金屬中框', '同時負責支撐零件、散熱，外框的金屬條也是天線的一部分。'] : ['中框', '機身的骨架。電路板、電池和按鍵膠墊都固定在這裡。']),
-    battery: () => batt[tier],
-    board: () => (p.shape === 'car' ? ['主機電路板', '車用電話的電路板比手機大很多，電力由車子的電瓶供應，所以裡面沒有電池。'] : boards[tier]),
+    battery: () => {
+      if (p.id.startsWith('nokia')) return ['可拆式電池', '背殼一拆就拿得到的扁平電池組，沒電了可以直接換一顆備用的。'];
+      if (p.id === 'microtac') return ['電池組', '幾顆圓柱電芯包在一起，做成細長的一條，才塞得進窄窄的機身。'];
+      if (p.id === 'iphone5s' || p.id === 'iphone12') return ['鋰聚合物電池', '薄薄一片，用拉膠貼在機殼裡，維修時拉出白色拉膠就能取下。主機板縮到旁邊，電池才能做這麼大。'];
+      if (p.shape === 'brick') return tier === 'analog' ? ['電池組（圓柱電芯）', '一顆顆圓柱電芯串在一起，再用收縮膜包起來。電池占掉機身下半部，充電要好幾個小時，通話大約只有半小時。'] : ['可拆式電池', '扣在機身背面的電池組，外型雖然還很大，裡面的電路已經縮小很多。'];
+      return batt[tier];
+    },
+    board: () => {
+      if (p.shape === 'car') return ['邏輯電路板', '車用電話的電路板比手機大很多，零件都是插件式的。電力由車子的電瓶供應，所以裡面沒有電池。'];
+      if (p.id === 'dynatac-proto') return ['電路板（原型機）', '原型機用的是當時現成的零件：一顆顆雙排針腳的晶片插在電路板上，還看得到手工拉的跳線。零件又大又多，所以機身又大又重。'];
+      if (p.id === 'dynatac-8000x') return ['邏輯電路板', '晶片是「插件式」的：兩排針腳穿過電路板再焊接。零件又大又多，一片放不下，只好好幾片電路板疊在一起。'];
+      if (p.id === 'sc-1000') return ['邏輯電路板', '插件式的晶片旁邊，開始出現四邊都有針腳、直接焊在板子表面的方形晶片，電路板因此可以做小一點。'];
+      if (p.id === 'orbitel-901') return ['主機板（GSM 數位電路）', '外型還像大哥大，裡面已經是數位手機：晶片都改成貼片式、集中在屏蔽罩底下，也就是能收發簡訊的 GSM 電路。'];
+      if (p.id === 'microtac') return ['主機板', '插件式和貼片式零件混在同一片板子上。零件變小，手機才有辦法縮到能放進口袋。'];
+      if (p.id === 'iphone12') return ['雙層主機板', '兩片電路板上下疊在一起，中間用一圈轉接板連接。同樣的面積能放更多晶片，騰出空間給電池。A14 仿生晶片、記憶體和 5G 數據晶片都在這裡。'];
+      if (p.id === 'iphone5s') return ['主機板', '細長的主機板擠在右邊，把左邊大部分空間讓給電池。處理器、記憶體和數據晶片都在這片小板子上。'];
+      if (p.id === 'galaxy-s24' || p.id === 'galaxy-note') return ['主機板', '主機板在上方，和相機擠在一起；電池在中間，底部再放一片副板。處理器、記憶體和數據晶片都在屏蔽罩底下。'];
+      if (p.id.startsWith('nokia')) return ['主機板', '一片板子從頭到尾：正面印著按鍵的金色接點，按鍵膠墊直接壓在上面；晶片集中在屏蔽罩底下。'];
+      return boards[tier];
+    },
+    rf: () => (p.shape === 'car'
+      ? ['射頻電路板', '把聲音變成無線電波送出去、再把收到的電波還原。車用電話發射功率比手機大，所以這一塊特別占空間。']
+      : ['射頻電路板', '負責收發無線電波的電路，疊在邏輯板後面。一個個金屬罩把電路隔開，避免互相干擾；銅色的小線圈用來調整頻率。']),
+    subboard: () => ['副板', '底部的小電路板，放充電孔、麥克風和喇叭的接點，用排線接回上方的主機板。充電孔壞了只要換這片就好。'],
+    flex: () => (p.shape === 'clam'
+      ? ['轉軸排線', '穿過轉軸的軟性排線，把上蓋的螢幕和聽筒接到下半部的電路板。它要跟著蓋子反覆彎折，所以做成薄薄一條。']
+      : ['主排線', '可以彎折的軟性排線，繞過電池，把上方主機板和下方副板連在一起。']),
     shield: () => ['屏蔽罩', '薄薄的金屬罩，擋住電磁干擾，也保護底下的晶片。'],
     membrane: () => ['按鍵膠墊', '橡膠做的圓頂，按下去會壓到電路板上的接點，所以手感才有「喀」一聲。'],
     display: () => disp,
     camera: () => ['相機模組', '鏡頭、感光元件和對焦馬達包成一整塊。' + (cams[p.id] || '')],
-    sensor: () => (p.id === 'iphone12' ? ['Face ID 感測器', '投射上萬個紅外線點，量出臉的深度來解鎖，也包含前鏡頭。'] : ['前鏡頭', '自拍和視訊通話用。']),
-    audio: () => ['喇叭與麥克風', '上方是通話用的聽筒，下方是外放喇叭和麥克風。'],
+    sensor: () => (p.id === 'iphone5s' ? ['Touch ID 感測器', '藍寶石鏡片底下是指紋感測器，外圈的金屬環感應到手指就開始掃描。上方另外有前鏡頭。'] : p.id === 'iphone12' ? ['Face ID 感測器', '投射上萬個紅外線點，量出臉的深度來解鎖，也包含前鏡頭。'] : ['前鏡頭', '自拍和視訊通話用。']),
+    audio: () => (tier === 'analog' && p.shape !== 'car' ? ['喇叭與麥克風', '上方是紙盆做的圓形喇叭，跟收音機裡的一樣，只是小一點；下方是麥克風。']
+      : p.id.startsWith('nokia') || p.id === 'siemens-s10' || p.id === 'j-sh04' ? ['聽筒、蜂鳴器與麥克風', '上方的圓形小元件負責通話聲音和鈴聲，下方是麥克風。']
+      : ['喇叭與麥克風', '上方是通話用的聽筒，下方是外放喇叭和麥克風。']),
     vib: () => (p.id === 'iphone12' ? ['Taptic Engine', '用精準的線性震動模擬「按下去」的觸感。'] : ['震動馬達', '靜音時用震動提醒來電。']),
-    antenna: () => ['天線', '貼在機殼內側的細金屬條，負責收發行動網路、Wi‑Fi 和藍牙訊號。'],
+    antenna: () => {
+      if (p.id.startsWith('nokia')) return ['內建天線', '背面上方一整片沖壓出來的金屬片，靠彈片接到主機板。天線藏進機身，手機頂端就不用再突出一根。'];
+      if (p.id === 'iphone') return ['天線', '金屬背殼會擋訊號，所以天線放在底部，外面蓋一塊黑色塑膠當「窗口」，讓訊號穿得過去。'];
+      if (p.id === 'galaxy-note') return ['天線與 NFC 線圈', '細金屬條負責行動網路、Wi‑Fi 和藍牙；方形的銅線圈是 NFC，靠近感應器就能交換資料。'];
+      return ['天線', '貼在機殼內側的細金屬條，負責收發行動網路、Wi‑Fi 和藍牙訊號。'];
+    },
     sim: () => ['SIM 卡槽', '放電信業者的 SIM 卡。換卡，就換了號碼。'],
     coil: () => (p.id === 'iphone12' ? ['無線充電線圈與磁鐵', 'MagSafe 用一圈磁鐵把充電器吸準位置，讓線圈對齊。'] : ['無線充電線圈', '把手機放在充電板上，不插線也能充電。']),
-    heat: () => ['均熱板', '裡面的液體蒸發、冷凝，把處理器的熱攤平，手機才不會局部發燙。'],
+    heat: () => (p.shape === 'car' ? ['散熱鰭片', '發射電波的功率放大器很耗電、會發熱，所以背後要用一整排鋁製鰭片把熱散掉。'] : ['均熱板', '裡面的液體蒸發、冷凝，把處理器的熱攤平，手機才不會局部發燙。']),
     pen: () => ['S Pen 觸控筆', '平時收在底部的筆槽，拿出來可以在螢幕上寫字畫圖。'],
     front: () => (tier === 'smart' ? ['前面板', '最外面的強化玻璃，也是手指直接碰到的那一層。' + (p.shape === 'slider' ? '' : '')] : ['前殼與按鍵面板', '帶著按鍵孔位的前殼，按鍵帽、聽筒孔和螢幕窗口都在這一塊。'])
   };
   return (T[id] || (() => [id, '']))();
 }
 
+/* ---------- 分解檢視的內部零件：每支手機依真實結構各自配置 ---------- */
+// 小零件共用同一份單位幾何，用 scale 調大小，省記憶體
+const UNIT = { box: new THREE.BoxGeometry(1, 1, 1), cyl: new THREE.CylinderGeometry(0.5, 0.5, 1, 16), plane: new THREE.PlaneGeometry(1, 1) };
+const MATS = {};
+const mat = (key, make) => MATS[key] || (MATS[key] = make());
+const M_ = {
+  chip: () => mat('chip', () => plastic('#16181c', { roughness: 0.45 })),
+  pin: () => mat('pin', () => metal('#c9ccd1', { roughness: 0.3 })),
+  gold: () => mat('gold', () => metal('#d4a94a', { roughness: 0.35 })),
+  can: () => mat('can', () => metal('#c3c8cf', { roughness: 0.32 })),
+  can2: () => mat('can2', () => metal('#9ea4ad', { roughness: 0.28 })),
+  copper: () => mat('copper', () => metal('#c8773a', { roughness: 0.35 })),
+  conn: () => mat('conn', () => plastic('#e9e2cf', { roughness: 0.6 })),
+  glass: () => mat('tubeglass', () => new THREE.MeshPhysicalMaterial({ color: '#d9e6ee', roughness: 0.05, transmission: 0.6, transparent: true, opacity: 0.45, depthWrite: false })),
+  glow: () => mat('glow', () => new THREE.MeshStandardMaterial({ color: '#ffb35a', emissive: '#ff7a1a', emissiveIntensity: 1.6 })),
+  tray: () => mat('tray', () => metal('#8f948a', { roughness: 0.5 }))
+};
+function part(geo, material, x, y, z, sx, sy, sz) { const m = new THREE.Mesh(geo, material); m.position.set(x, y, z); m.scale.set(sx, sy, sz); return m; }
+const bx = (g, material, x, y, z, w, h, d) => { const m = part(UNIT.box, material, x, y, z, w, h, d); g.add(m); return m; };
+const cz = (g, material, x, y, z, r, len) => { const m = part(UNIT.cyl, material, x, y, z, r * 2, len, r * 2); m.rotation.x = Math.PI / 2; g.add(m); return m; };   // 立著的圓柱（軸向 z）
+const cyY = (g, material, x, y, z, r, len) => { const m = part(UNIT.cyl, material, x, y, z, r * 2, len, r * 2); g.add(m); return m; };                          // 躺著的圓柱（軸向 y）
+
+const hashStr = (s) => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
+function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+
+// 電路板表面貼圖：防焊漆底色、銅線、導通孔、白色絲印，依種子每片都不一樣
+function pcbTex(seed, w, h, mask, { trace, silk = 'rgba(240,240,230,.75)', density = 1, tht = false } = {}) {
+  const R = rng(seed), s = 384 / Math.max(w, h);
+  const cw = Math.max(48, Math.round(w * s)), ch = Math.max(48, Math.round(h * s));
+  const c = document.createElement('canvas'); c.width = cw; c.height = ch;
+  const x = c.getContext('2d');
+  x.fillStyle = mask; x.fillRect(0, 0, cw, ch);
+  // 大片銅箔（地線）
+  x.fillStyle = trace || shade(mask, 0.12); x.globalAlpha = 0.35;
+  for (let i = 0; i < 3; i++) x.fillRect(R() * cw, R() * ch, 20 + R() * cw * 0.3, 14 + R() * ch * 0.25);
+  x.globalAlpha = 0.9; x.strokeStyle = trace || shade(mask, 0.22); x.lineCap = 'round';
+  const nTr = Math.round(55 * density);
+  for (let i = 0; i < nTr; i++) {
+    let px = R() * cw, py = R() * ch; x.lineWidth = tht ? 2 + R() * 2.5 : 0.8 + R() * 1.6;
+    x.beginPath(); x.moveTo(px, py);
+    for (let k = 0; k < 3 + R() * 4; k++) {
+      const len = 10 + R() * 50, d = Math.floor(R() * (tht ? 4 : 8));
+      const a = d * Math.PI / (tht ? 2 : 4); px += Math.cos(a) * len; py += Math.sin(a) * len; x.lineTo(px, py);
+    }
+    x.stroke();
+  }
+  // 導通孔／焊墊
+  x.fillStyle = '#d8b25a';
+  for (let i = 0; i < 160 * density; i++) { x.beginPath(); x.arc(R() * cw, R() * ch, tht ? 1.8 + R() * 1.4 : 0.9 + R() * 0.7, 0, Math.PI * 2); x.fill(); }
+  // 絲印：零件外框與編號
+  x.strokeStyle = silk; x.fillStyle = silk; x.lineWidth = 1; x.font = `600 ${Math.max(7, Math.round(cw / 34))}px ${MONO}`;
+  const pre = ['U', 'C', 'R', 'L', 'Q', 'J', 'Y'];
+  for (let i = 0; i < 14 * density; i++) {
+    const rx = R() * cw, ry = R() * ch, rw = 6 + R() * 26, rh = 4 + R() * 16;
+    x.strokeRect(rx, ry, rw, rh);
+    x.fillText(pre[Math.floor(R() * pre.length)] + (100 + Math.floor(R() * 800)), rx, ry - 2);
+  }
+  // 四角的固定孔
+  [[8, 8], [cw - 8, 8], [8, ch - 8], [cw - 8, ch - 8]].forEach(([u, v]) => { x.fillStyle = '#d8b25a'; x.beginPath(); x.arc(u, v, 5, 0, Math.PI * 2); x.fill(); x.fillStyle = '#0b0c0e'; x.beginPath(); x.arc(u, v, 2.6, 0, Math.PI * 2); x.fill(); });
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  return t;
+}
+// 晶片頂面的小字（料號只是示意）
+const chipTexCache = {};
+function chipTex(R) {
+  const n = Math.floor(R() * 6);
+  if (chipTexCache[n]) return chipTexCache[n];
+  const c = document.createElement('canvas'); c.width = 128; c.height = 128;
+  const x = c.getContext('2d'); const r2 = rng(n * 977 + 13);
+  x.fillStyle = '#17191d'; x.fillRect(0, 0, 128, 128);
+  x.fillStyle = 'rgba(200,205,212,.55)'; x.font = `700 17px ${MONO}`; x.textAlign = 'center';
+  const L = 'ABCDEFGHKLMNPRSTUVXZ';
+  for (let k = 0; k < 3; k++) { let s = ''; for (let j = 0; j < 6; j++) s += r2() < 0.5 ? L[Math.floor(r2() * L.length)] : Math.floor(r2() * 10); x.fillText(s, 64, 46 + k * 22); }
+  x.fillStyle = 'rgba(200,205,212,.5)'; x.beginPath(); x.arc(16, 16, 5, 0, Math.PI * 2); x.fill();
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  return (chipTexCache[n] = t);
+}
+
+// 在矩形範圍內找不重疊的位置
+function packer(R, x0, y0, w, h, gap = 0.004) {
+  const taken = [];
+  return (cw, chh) => {
+    if (cw > w || chh > h) return null;
+    for (let i = 0; i < 40; i++) {
+      const x = x0 - w / 2 + cw / 2 + R() * (w - cw), y = y0 - h / 2 + chh / 2 + R() * (h - chh);
+      if (taken.every((q) => Math.abs(q.x - x) > (q.w + cw) / 2 + gap || Math.abs(q.y - y) > (q.h + chh) / 2 + gap)) { const r = { x, y, w: cw, h: chh }; taken.push(r); return r; }
+    }
+    return null;
+  };
+}
+
+/* 各種零件 */
+function addChip(g, R, x, y, z, w, h, d, kind) {
+  const body = bx(g, M_.chip(), x, y, z + d / 2, w, h, d);
+  void body;
+  const top = new THREE.Mesh(UNIT.plane, mat('chiptop' + Math.floor(R() * 6), () => new THREE.MeshStandardMaterial({ map: chipTex(R), roughness: 0.5 })));
+  top.position.set(x, y, z + d + 0.0003); top.scale.set(w * 0.96, h * 0.96, 1); g.add(top);
+  if (kind === 'qfp') {   // 四邊有一排針腳
+    bx(g, M_.pin(), x, y + h / 2 + 0.002, z + 0.0006, w * 0.85, 0.004, 0.001); bx(g, M_.pin(), x, y - h / 2 - 0.002, z + 0.0006, w * 0.85, 0.004, 0.001);
+    bx(g, M_.pin(), x + w / 2 + 0.002, y, z + 0.0006, 0.004, h * 0.85, 0.001); bx(g, M_.pin(), x - w / 2 - 0.002, y, z + 0.0006, 0.004, h * 0.85, 0.001);
+  }
+}
+function addDip(g, R, x, y, z, len, wid) {   // 雙排插件晶片：橫躺的長條加兩排腳
+  const d = wid * 0.45;
+  addChip(g, R, x, y, z + 0.002, len, wid, d, 'dip');
+  const n = Math.max(4, Math.round(len / 0.012));
+  for (let i = 0; i < n; i++) { const px = x - len / 2 + (i + 0.5) * (len / n); [1, -1].forEach((sd) => bx(g, M_.pin(), px, y + sd * (wid / 2 + 0.002), z + 0.002, 0.003, 0.005, 0.004)); }
+}
+function addECap(g, x, y, z, r, hgt, sleeve) {   // 電解電容：立著的圓柱，頂端銀色
+  cz(g, mat('cap' + sleeve, () => plastic(sleeve, { roughness: 0.35 })), x, y, z + hgt / 2, r, hgt);
+  cz(g, M_.pin(), x, y, z + hgt + 0.0006, r * 0.92, 0.0012);
+}
+function addCan(g, x, y, z, w, h, d, m = M_.can()) { bx(g, m, x, y, z + d / 2, w, h, d); bx(g, M_.can2(), x, y, z + d + 0.0004, w * 0.3, h * 0.3, 0.0008); }
+function addCoil(g, x, y, z, r) { const t = new THREE.Mesh(mat('coilgeo' + r.toFixed(3), () => new THREE.TorusGeometry(r, r * 0.32, 8, 20)), M_.copper()); t.position.set(x, y, z + r * 0.35); g.add(t); }
+function addXtal(g, x, y, z, s) { const m = cz(g, M_.pin(), x, y, z + 0.002, s * 0.5, 0.004); m.scale.x = s * 1.6; }
+function addConn(g, x, y, z, w, h) { bx(g, M_.conn(), x, y, z + 0.0015, w, h, 0.003); bx(g, M_.gold(), x, y, z + 0.0032, w * 0.85, h * 0.4, 0.0006); }
+// 一大把貼片被動元件（電阻、電容）：用 InstancedMesh 一次畫完
+function addPassives(g, R, x0, y0, w, h, z, n, size) {
+  const im = new THREE.InstancedMesh(UNIT.box, mat('passive', () => plastic('#ffffff', { roughness: 0.6 })), n);
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), col = new THREE.Color();
+  const tones = ['#b9a27a', '#2a2c30', '#8a8f96', '#a87b52', '#d9d4c7'];
+  for (let i = 0; i < n; i++) {
+    const rot = R() < 0.5; const sw = size * (1 + R()), sh = size * 0.55;
+    q.setFromAxisAngle(V(0, 0, 1), rot ? Math.PI / 2 : 0);
+    m4.compose(V(x0 - w / 2 + R() * w, y0 - h / 2 + R() * h, z + sh * 0.35), q, V(sw, sh, sh * 0.7));
+    im.setMatrixAt(i, m4); im.setColorAt(i, col.set(tones[Math.floor(R() * tones.length)]));
+  }
+  im.computeBoundingBox && im.computeBoundingBox();
+  g.add(im);
+}
+function addTube(g, x, y, z, r, hgt) {   // 真空管：玻璃管、黑色底座、會發光的燈絲
+  cz(g, M_.chip(), x, y, z + 0.006, r * 1.15, 0.012);
+  cz(g, M_.glass(), x, y, z + 0.012 + hgt / 2, r, hgt);
+  cz(g, M_.can2(), x, y, z + 0.012 + hgt * 0.45, r * 0.55, hgt * 0.6);
+  cz(g, M_.glow(), x, y, z + 0.012 + hgt * 0.45, r * 0.18, hgt * 0.5);
+}
+
+/* 電路板：kind 決定上面放哪一類零件，反映那個年代的做法 */
+function buildBoard(g, R, spec, ctx) {
+  const { x, y, w, h, z, kind } = spec, bt = spec.t || Math.max(0.003, ctx.dm * 0.06);
+  const zt = z + bt / 2;   // 板子上表面
+  const shields = [];
+  if (kind === 'chassis') {   // 背負式電台：金屬底盤上插一排真空管
+    bx(g, M_.tray(), x, y, z, w, h, bt);
+    const cols = 4, rows = 2, r = Math.min(w / cols, h / rows) * 0.22;
+    for (let i = 0; i < cols * rows; i++) addTube(g, x - w / 2 + ((i % cols) + 0.5) * (w / cols), y - h / 2 + (Math.floor(i / cols) + 0.5) * (h / rows) + h * 0.06, zt, r, Math.min(ctx.dm * 0.55, r * 4.5));
+    [[-0.3, -0.36], [0.3, -0.36]].forEach(([fx, fy]) => bx(g, mat('xfmr', () => metal('#4f5650', { roughness: 0.55 })), x + fx * w, y + fy * h, zt + 0.02, w * 0.16, h * 0.14, 0.04));
+    for (let i = 0; i < 5; i++) bx(g, M_.can(), x - w * 0.1 + i * w * 0.05, y + h * 0.42, zt + 0.018, 0.004, h * 0.1, 0.036);   // 可變電容的金屬片
+    return { zt, shields };
+  }
+  const tex = pcbTex(spec.seed, w, h, spec.mask, { tht: kind === 'tht' || kind === 'rf', density: kind === 'dense' || kind === 'sandwich' ? 1.6 : 1 });
+  bx(g, mat('edge' + spec.mask, () => plastic(shade(spec.mask, -0.25), { roughness: 0.6 })), x, y, z, w, h, bt);
+  const face = new THREE.Mesh(UNIT.plane, new THREE.MeshStandardMaterial({ map: tex, roughness: spec.matte ? 0.75 : 0.45, metalness: 0.05 }));
+  face.position.set(x, y, zt + 0.0003); face.scale.set(w, h, 1); g.add(face);
+  const under = face.clone(); under.position.z = z - bt / 2 - 0.0003; under.rotation.y = Math.PI; g.add(under);   // 背面也印著線路
+  const pk = packer(R, x, y, w * 0.94, h * 0.94), u = Math.min(w, h);
+  const put = (cw, chh, fn) => { const r = pk(cw, chh); if (r) fn(r); return r; };
+  const area = (w * h) / 0.04;   // 用面積決定放幾顆
+  if (kind === 'tht' || kind === 'proto') {
+    const nDip = Math.round(Math.min(9, 3 + area * 1.4));
+    for (let i = 0; i < nDip; i++) put(u * (0.28 + R() * 0.2), u * 0.1, (r) => addDip(g, R, r.x, r.y, zt, r.w, r.h));
+    for (let i = 0; i < Math.round(3 + area); i++) { const rr = u * (0.035 + R() * 0.03); put(rr * 2, rr * 2, (r) => addECap(g, r.x, r.y, zt, rr, ctx.dm * (0.18 + R() * 0.18), R() < 0.5 ? '#1f3f8a' : '#202226')); }
+    put(u * 0.12, u * 0.05, (r) => addXtal(g, r.x, r.y, zt, r.h));
+    // 插件式電阻：躺著的小圓柱
+    for (let i = 0; i < Math.round(8 + area * 3); i++) put(u * 0.05, u * 0.14, (r) => cyY(g, mat('res' + (i % 3), () => plastic(['#d9c7a0', '#7fb0d8', '#c9b69a'][i % 3], { roughness: 0.6 })), r.x, r.y, zt + 0.004, 0.0035, r.h * 0.7));
+    if (kind === 'proto') for (let i = 0; i < 6; i++) { const wire = cyY(g, mat('wire' + (i % 3), () => plastic(['#c0392b', '#e6c229', '#2d6cdf'][i % 3], { roughness: 0.5 })), x + (R() - 0.5) * w * 0.8, y + (R() - 0.5) * h * 0.8, zt + 0.006, 0.0018, u * (0.3 + R() * 0.4)); wire.rotation.z = R() * Math.PI; }
+  } else if (kind === 'rf') {
+    for (let i = 0; i < Math.round(2 + area * 0.8); i++) put(u * (0.22 + R() * 0.16), u * (0.18 + R() * 0.12), (r) => addCan(g, r.x, r.y, zt, r.w, r.h, ctx.dm * 0.14));
+    for (let i = 0; i < Math.round(3 + area); i++) { const rr = u * 0.035; put(rr * 2.6, rr * 2.6, (r) => addCoil(g, r.x, r.y, zt, rr)); }
+    for (let i = 0; i < 4; i++) { const rr = u * 0.03; put(rr * 2, rr * 2, (r) => addECap(g, r.x, r.y, zt, rr, ctx.dm * 0.15, '#2b2d31')); }
+    for (let i = 0; i < 2; i++) put(u * 0.25, u * 0.09, (r) => addDip(g, R, r.x, r.y, zt, r.w, r.h));
+  } else if (kind === 'mixed') {
+    for (let i = 0; i < 3; i++) put(u * (0.2 + R() * 0.1), u * (0.2 + R() * 0.1), (r) => addChip(g, R, r.x, r.y, zt, r.w - 0.006, r.h - 0.006, 0.004, 'qfp'));
+    put(u * 0.3, u * 0.1, (r) => addDip(g, R, r.x, r.y, zt, r.w, r.h));
+    for (let i = 0; i < 2; i++) put(u * 0.26, u * 0.2, (r) => addCan(g, r.x, r.y, zt, r.w, r.h, ctx.dm * 0.1));
+    for (let i = 0; i < 3; i++) { const rr = u * 0.03; put(rr * 2, rr * 2, (r) => addECap(g, r.x, r.y, zt, rr, ctx.dm * 0.14, '#2b2d31')); }
+    put(u * 0.1, u * 0.045, (r) => addXtal(g, r.x, r.y, zt, r.h));
+    addPassives(g, R, x, y, w * 0.9, h * 0.9, zt, Math.round(30 + area * 8), u * 0.02);
+  } else {   // smd／dense／sandwich：晶片集中在屏蔽罩底下
+    const dense = kind !== 'smd', nZ = spec.zones || (dense ? 3 : 2);
+    for (let i = 0; i < nZ; i++) {
+      put(w * (0.34 + R() * 0.2), h * (0.2 + R() * 0.14), (r) => {
+        const zp = packer(R, r.x, r.y, r.w * 0.9, r.h * 0.9, 0.003), zu = Math.min(r.w, r.h);
+        for (let k = 0; k < 3; k++) { const s = zu * (0.32 + R() * 0.22); const c = zp(s, s); if (c) addChip(g, R, c.x, c.y, zt, c.w, c.h, 0.0025, dense ? 'bga' : (R() < 0.5 ? 'qfp' : 'bga')); }
+        addPassives(g, R, r.x, r.y, r.w * 0.9, r.h * 0.9, zt, dense ? 18 : 10, zu * 0.045);
+        shields.push({ cx: r.x, cy: r.y, w: r.w, h: r.h, z: zt + 0.004 });
+      });
+    }
+    if (dense && spec.soc) put(u * 0.36, u * 0.36, (r) => { addChip(g, R, r.x, r.y, zt, r.w, r.h, 0.003, 'bga'); bx(g, M_.pin(), r.x, r.y, zt + 0.0035, r.w * 0.8, r.h * 0.8, 0.0006); });
+    for (let i = 0; i < (dense ? 3 : 1); i++) put(u * 0.18, u * 0.07, (r) => addConn(g, r.x, r.y, zt, r.w, r.h));
+    for (let i = 0; i < (dense ? 3 : 2); i++) put(u * 0.12, u * 0.12, (r) => addChip(g, R, r.x, r.y, zt, r.w, r.h, 0.002, 'bga'));
+    put(u * 0.08, u * 0.04, (r) => addXtal(g, r.x, r.y, zt, r.h));
+    addPassives(g, R, x, y, w * 0.92, h * 0.92, zt, dense ? 60 : 30, u * (dense ? 0.012 : 0.018));
+  }
+  return { zt, shields };
+}
+
+/* 電池：電芯組、可拆電池、軟包電池，外觀差很多 */
+function buildBattery(g, R, b, ctx, label, rig) {
+  const { x, y, w, h, kind } = b, z0 = -ctx.hz, smart = kind === 'pouch';
+  const bt = b.t || ctx.dm * (kind === 'cells' || kind === 'box' ? 0.6 : kind === 'pouch' ? 0.42 : 0.38);
+  let top = z0 + bt;
+  if (kind === 'cells') {   // 一顆顆圓柱電芯用收縮膜包在一起
+    // 電芯躺著排：區域比較寬就橫放（軸向 x），比較高就直放（軸向 y）
+    const cols = b.cols || 2, rows = b.rows || 5, cw = w / cols, chh = h / rows, horiz = cw > chh;
+    const cr = Math.min((horiz ? chh : cw) * 0.48, bt / 2), len = (horiz ? cw : chh) * 0.94;
+    const sleeve = mat('cellsleeve' + (b.sleeve || ''), () => plastic(b.sleeve || '#2f5fb0', { roughness: 0.4 }));
+    for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
+      const cx = x - w / 2 + (i + 0.5) * cw, cy = y - h / 2 + (j + 0.5) * chh;
+      const m = part(UNIT.cyl, sleeve, cx, cy, z0 + cr, cr * 2, len, cr * 2); if (horiz) m.rotation.z = Math.PI / 2; g.add(m);
+      const cap = part(UNIT.cyl, M_.pin(), horiz ? cx + len / 2 : cx, horiz ? cy : cy + len / 2, z0 + cr, cr, 0.004, cr); if (horiz) cap.rotation.z = Math.PI / 2; g.add(cap);
+    }
+    top = z0 + cr * 2;
+    bx(g, mat('shrink', () => new THREE.MeshPhysicalMaterial({ color: '#cfd6de', roughness: 0.2, transparent: true, opacity: 0.18, depthWrite: false })), x, y, z0 + cr, w * 1.02, h * 1.01, cr * 2.04);
+    for (let j = 0; j < (horiz ? cols : rows) - 1; j++) {   // 串接的鎳片
+      if (horiz) bx(g, M_.pin(), x - w / 2 + (j + 1) * cw, y, z0 + cr * 2 + 0.001, 0.006, h * 0.9, 0.0015);
+      else bx(g, M_.pin(), x, y - h / 2 + (j + 1) * chh, z0 + cr * 2 + 0.001, w * 0.7, 0.006, 0.0015);
+    }
+  } else if (kind === 'box') {
+    g.add(at(rbox(w, h, bt, mat('battbox', () => plastic('#3d4433', { roughness: 0.75 })), 0.01), x, y, z0 + bt / 2));
+    [-0.3, 0.3].forEach((fx) => bx(g, M_.pin(), x + fx * w, y + h / 2 - 0.02, z0 + bt + 0.004, 0.03, 0.02, 0.008));
+  } else {
+    const col = kind === 'pouch' ? (b.color || '#c9ced6') : (b.color || '#2c3036');
+    g.add(at(rbox(w, h, bt, mat('batt' + col + kind, () => plastic(col, { roughness: kind === 'pouch' ? 0.35 : 0.5, metalness: kind === 'pouch' ? 0.55 : 0.05 })), kind === 'pouch' ? 0.004 : 0.008), x, y, z0 + bt / 2));
+    if (kind === 'pack') {   // 可拆電池：一端有一排金屬接點
+      for (let i = 0; i < 3; i++) bx(g, M_.gold(), x - w * 0.15 + i * w * 0.15, y + h / 2 - 0.01, z0 + bt + 0.0006, w * 0.08, 0.012, 0.0012);
+      bx(g, mat('packrib', () => plastic('#22262b', { roughness: 0.6 })), x, y - h / 2 + 0.008, z0 + bt / 2, w * 0.4, 0.006, bt * 1.02);
+    } else {   // 軟包電池：排線接頭與拉膠
+      bx(g, mat('flexA', () => plastic('#c98a2a', { roughness: 0.45 })), x + w * 0.3, y + h / 2 + 0.012, z0 + bt * 0.8, w * 0.18, 0.026, 0.0015);
+      addConn(g, x + w * 0.3, y + h / 2 + 0.028, z0 + bt * 0.8, w * 0.14, 0.012);
+      (b.tabs || []).forEach((fx) => bx(g, mat('pulltab', () => plastic('#eceff3', { roughness: 0.7 })), x + w * fx, y - h * 0.05, z0 + bt + 0.0015, 0.008, h * 0.9, 0.002));
+    }
+  }
+  if (kind !== 'cells') {
+    const lw = Math.min(w * 0.72, h * 1.6), dark = !smart && kind !== 'box';
+    const lab = at(new THREE.Mesh(new THREE.PlaneGeometry(lw, lw * 96 / 256), new THREE.MeshBasicMaterial({ map: labelTex(label, smart ? '#222' : '#e9edf2', smart ? '#dfe3e8' : dark ? '#2c3036' : '#3d4433') })), x, y, top + 0.0008);
+    g.add(lab);
+  } else {
+    const lw = w * 0.8, lab = at(new THREE.Mesh(new THREE.PlaneGeometry(lw, lw * 96 / 256), new THREE.MeshBasicMaterial({ map: labelTex(label, '#e9edf2', b.sleeve || '#2f5fb0') })), x, y, top + 0.002);
+    g.add(lab);
+  }
+  void rig;
+}
+
+/* 每支手機的內部配置（座標是機身內部寬高的比例，中心為 0）
+   batt：電池｜boards：電路板（id 決定是哪個零件）｜ant：天線｜audio：聽筒、喇叭｜extra：其他特有零件 */
+const G = '#1d6b45', G_OLD = '#2f6b3a', TAN = '#c9b58a', NAVY = '#16202e', BLK = '#14181f', BLUE = '#1c3f7a';
+const INNARDS = {
+  'scr-300': { batt: { kind: 'box', x: 0, y: -0.25, w: 0.9, h: 0.44 }, boards: [{ id: 'board', kind: 'chassis', x: 0, y: 0.24, w: 0.92, h: 0.46 }] },
+  'dynatac-proto': { batt: { kind: 'cells', x: 0, y: -0.34, w: 0.86, h: 0.3, cols: 3, rows: 4, sleeve: '#7a5a2a' }, boards: [{ id: 'board', kind: 'proto', mask: TAN, x: 0, y: 0.18, w: 0.9, h: 0.58, matte: true }, { id: 'rf', kind: 'rf', mask: TAN, x: 0, y: 0.18, w: 0.84, h: 0.5, z: -0.45, matte: true }], audio: 'cone' },
+  'dynatac-8000x': { batt: { kind: 'cells', x: 0, y: -0.33, w: 0.84, h: 0.32, cols: 2, rows: 5 }, boards: [{ id: 'board', kind: 'tht', mask: G_OLD, x: 0, y: 0.17, w: 0.9, h: 0.6 }, { id: 'rf', kind: 'rf', mask: G_OLD, x: 0.02, y: 0.2, w: 0.82, h: 0.46, z: -0.45 }], audio: 'cone' },
+  'sc-1000': { batt: { kind: 'cells', x: 0, y: -0.32, w: 0.82, h: 0.32, cols: 2, rows: 4, sleeve: '#3a3a3a' }, boards: [{ id: 'board', kind: 'mixed', mask: BLUE, x: 0, y: 0.17, w: 0.9, h: 0.6 }, { id: 'rf', kind: 'rf', mask: BLUE, x: 0, y: 0.25, w: 0.8, h: 0.38, z: -0.45 }], audio: 'cone' },
+  'orbitel-901': { batt: { kind: 'pack', x: 0, y: -0.3, w: 0.86, h: 0.36, color: '#30343a' }, boards: [{ id: 'board', kind: 'smd', mask: G, x: 0, y: 0.18, w: 0.9, h: 0.58 }, { id: 'rf', kind: 'rf', mask: G, x: 0, y: 0.25, w: 0.78, h: 0.34, z: -0.45 }], audio: 'cone', ant: 'none' },
+  senator: { boards: [{ id: 'board', kind: 'tht', mask: G_OLD, x: -0.18, y: 0, w: 0.6, h: 0.84 }, { id: 'rf', kind: 'rf', mask: G_OLD, x: 0.3, y: 0, w: 0.34, h: 0.84 }], heat: 'fins', audio: 'none' },
+  microtac: { batt: { kind: 'cells', x: 0, y: -0.27, w: 0.8, h: 0.4, cols: 2, rows: 3, sleeve: '#40464e' }, boards: [{ id: 'board', kind: 'mixed', mask: G, x: 0, y: 0.15, w: 0.92, h: 0.62 }], audio: 'cone' },
+  startac: { batt: { kind: 'pack', x: 0, y: -0.15, w: 0.8, h: 0.62, color: '#25282c' }, boards: [{ id: 'board', kind: 'smd', mask: G, x: 0, y: 0, w: 0.92, h: 0.9 }], flex: 'hinge', ant: 'none' },
+  'ibm-simon': { batt: { kind: 'cells', x: 0, y: -0.3, w: 0.84, h: 0.34, cols: 2, rows: 4, sleeve: '#3a3d44' }, boards: [{ id: 'board', kind: 'mixed', mask: G, x: 0, y: 0.17, w: 0.92, h: 0.6 }], audio: 'small' },
+  'siemens-s10': { batt: { kind: 'pack', x: 0, y: -0.22, w: 0.82, h: 0.48, color: '#3b4550' }, boards: [{ id: 'board', kind: 'smd', mask: G, x: 0, y: 0, w: 0.92, h: 0.94 }], audio: 'buzzer', ant: 'none' },
+  'nokia-3210': { batt: { kind: 'pack', x: 0, y: -0.2, w: 0.84, h: 0.5, color: '#2a2d33' }, boards: [{ id: 'board', kind: 'smd', mask: G, x: 0, y: 0, w: 0.92, h: 0.95, keys: true }], ant: 'patch', audio: 'buzzer' },
+  'nokia-3310': { batt: { kind: 'pack', x: 0, y: -0.2, w: 0.84, h: 0.5, color: '#2a2d33' }, boards: [{ id: 'board', kind: 'smd', mask: '#2a6a3e', x: 0, y: 0, w: 0.92, h: 0.95, keys: true, zones: 3 }], ant: 'patch', audio: 'buzzer' },
+  'j-sh04': { batt: { kind: 'pack', x: 0, y: -0.24, w: 0.82, h: 0.44, color: '#8c9096' }, boards: [{ id: 'board', kind: 'smd', mask: BLUE, x: 0, y: 0.02, w: 0.92, h: 0.92, keys: true }], ant: 'none', audio: 'buzzer' },
+  iphone: { batt: { kind: 'pouch', x: 0, y: -0.16, w: 0.86, h: 0.6, color: '#2b2f36' }, boards: [{ id: 'board', kind: 'dense', mask: BLK, x: 0, y: 0.3, w: 0.9, h: 0.36, soc: true }], ant: 'window' },
+  'htc-dream': { batt: { kind: 'pack', x: 0, y: -0.12, w: 0.8, h: 0.42, color: '#2a2a2a' }, boards: [{ id: 'board', kind: 'dense', mask: NAVY, x: 0, y: 0.05, w: 0.92, h: 0.88, soc: true, zones: 2 }], ant: 'strip' },
+  iphone4: { batt: { kind: 'pouch', x: -0.02, y: -0.17, w: 0.84, h: 0.6, color: '#2b2f36' }, boards: [{ id: 'board', kind: 'dense', mask: '#1b2c4a', x: 0, y: 0.31, w: 0.92, h: 0.34, soc: true }], ant: 'none' },
+  'galaxy-note': { batt: { kind: 'pack', x: 0, y: -0.04, w: 0.86, h: 0.5, color: '#2a2d33' }, boards: [{ id: 'board', kind: 'dense', mask: NAVY, x: 0, y: 0.36, w: 0.92, h: 0.26, soc: true, zones: 2 }, { id: 'subboard', kind: 'smd', mask: NAVY, x: -0.12, y: -0.4, w: 0.6, h: 0.14, zones: 1 }], flex: 'side', ant: 'strip', nfc: true },
+  iphone5s: { batt: { kind: 'pouch', x: -0.2, y: -0.02, w: 0.56, h: 0.84, tabs: [-0.25, 0.25] }, boards: [{ id: 'board', kind: 'dense', mask: '#1b2c4a', x: 0.3, y: 0.18, w: 0.36, h: 0.6, soc: true, zones: 2 }], ant: 'strip' },
+  iphone12: { batt: { kind: 'pouch', x: 0.2, y: -0.08, w: 0.56, h: 0.66, tabs: [-0.3, 0, 0.3] }, boards: [{ id: 'board', kind: 'sandwich', mask: '#1b2c4a', x: -0.28, y: 0.22, w: 0.4, h: 0.5, soc: true, zones: 2 }], ant: 'strip', coil: 'magsafe' },
+  'galaxy-s24': { batt: { kind: 'pouch', x: 0, y: -0.08, w: 0.84, h: 0.46, color: '#22252b' }, boards: [{ id: 'board', kind: 'dense', mask: NAVY, x: 0, y: 0.34, w: 0.92, h: 0.28, soc: true, zones: 2 }, { id: 'subboard', kind: 'smd', mask: NAVY, x: 0, y: -0.42, w: 0.76, h: 0.12, zones: 1 }], flex: 'side', ant: 'strip', coil: 'qi', heat: 'vc' }
+};
+
 function finishRig(rig) {
   const d = rig.dims;
   if (!d) return;
-  const p = rig.p, tier = TIER[p.shape] || 'digital', smart = tier === 'smart', modern = p.id === 'iphone12' || p.id === 'galaxy-s24';
+  const p = rig.p, tier = TIER_ID[p.id] || TIER[p.shape] || 'digital', smart = tier === 'smart', modern = p.id === 'iphone12' || p.id === 'galaxy-s24';
   const { W, H, D, dm, t } = d, iw = W - 2 * t, ih = H - 2 * t, hz = dm / 2;
   const dark = plastic('#101216', { roughness: 0.4 }), gold = metal('#d4a94a', { roughness: 0.35 });
   const parts = rig.parts;
@@ -976,40 +1280,56 @@ function finishRig(rig) {
   // 中框：中空的外框，電路板和電池都放在裡面
   { const g = mk('frame', 0); const m = ringMesh(W, H, Math.min(d.r, W / 2, H / 2), t, dm, d.rim); g.add(m); rig.shell.push(m); }
 
+  // 內部配置：每支手機有自己的配置表；沒有的就依造型套一個合理的預設
+  const L = INNARDS[p.id] || INNARDS[{ brick: 'dynatac-8000x', car: 'senator', flip: 'microtac', clam: 'startac', candybar: 'nokia-3310', slider: 'htc-dream', touch: 'iphone4', modern: 'iphone12', phablet: 'galaxy-note', radio: 'scr-300', simon: 'ibm-simon' }[p.shape]] || INNARDS['nokia-3310'];
+  const R = rng(hashStr(p.id));
+  const ctx = { iw, ih, hz, dm };
+  const X = (f) => f * iw, Y = (f) => f * ih;
+
   // 電池
-  if (p.shape !== 'car') {
-    const brick = p.shape === 'brick' || p.shape === 'radio', g = mk('battery', -0.62);
-    const bw = iw * (brick ? 0.92 : 0.82), bh = ih * (brick ? 0.4 : 0.4), bt = dm * (brick ? 0.55 : 0.36), by = -ih * (brick ? 0.27 : 0.22);
-    g.add(at(rbox(bw, bh, bt, plastic(smart ? '#c9ced6' : '#2c3036', { roughness: 0.45, metalness: smart ? 0.5 : 0.1 }), 0.005), 0, by, -hz + bt / 2));
-    const lab = at(new THREE.Mesh(new THREE.PlaneGeometry(bw * 0.7, bw * 0.7 * 96 / 256), new THREE.MeshBasicMaterial({ map: labelTex(rig.batteryLabel || (tier === 'analog' ? 'Ni-Cd' : tier === 'digital' ? 'Li-ion' : 'Li-Po'), smart ? '#222' : '#e9edf2', smart ? '#dfe3e8' : '#2c3036') })), 0, by, -hz + bt + 0.0008);
-    g.add(lab);
-    g.add(at(rbox(bw * 0.2, 0.012, bt * 0.5, gold, 0.002), bw * 0.25, by + bh / 2 + 0.006, -hz + bt * 0.5));
-    if (p.id === 'iphone5s' || p.id === 'iphone12') [-0.25, 0.25].forEach((fx) => g.add(at(rbox(0.008, bh * 0.9, 0.002, plastic('#eceff3'), 0.001), bw * fx, by - 0.01, -hz + bt + 0.0015)));
+  if (L.batt) {
+    const b = L.batt, g = mk('battery', -0.62);
+    const def = { cells: tier === 'digital' ? 'Ni-MH' : 'Ni-Cd', pack: tier === 'smart' ? 'Li-ion' : p.id.startsWith('nokia') ? 'Ni-MH' : 'Li-ion', pouch: 'Li-Po', box: 'BA-70' };
+    buildBattery(g, R, { ...b, x: X(b.x), y: Y(b.y), w: X(b.w), h: Y(b.h) }, ctx, rig.batteryLabel || def[b.kind], rig);
   }
 
-  // 主機板
-  const bh = p.shape === 'car' ? ih * 0.8 : ih * 0.5, by = p.shape === 'car' ? 0 : ih * 0.22, bw = iw * 0.92, bt = Math.max(0.004, dm * 0.1), bz = hz * 0.15;
-  {
-    const g = mk('board', 0.28);
-    g.add(at(rbox(bw, bh, bt, plastic(p.id === 'galaxy-s24' ? '#16202e' : '#1b6b4a', { roughness: 0.55 }), 0.003), 0, by, bz));
-    const n = 7;
-    for (let i = 0; i < n; i++) {
-      const cw = bw * (0.1 + rnd(i) * 0.14), ch = bh * (0.08 + rnd(i + 9) * 0.12), cz = dm * 0.07 + rnd(i + 3) * dm * 0.06;
-      const cx = (rnd(i + 20) - 0.5) * (bw - cw - 0.01), cy = by + (rnd(i + 31) - 0.5) * (bh - ch - 0.01);
-      g.add(at(rbox(cw, ch, cz, i % 3 === 0 ? gold : dark, 0.002), cx, cy, bz + bt / 2 + cz / 2));
-      rig.chipSpots = rig.chipSpots || [];
-      if (i < 3) rig.chipSpots.push({ cx, cy, cw, ch, z: bz + bt / 2 + cz + 0.0015 });
+  // 電路板（可能有好幾片：邏輯板、射頻板、副板）
+  const shieldSpots = [];
+  L.boards.forEach((bd, n) => {
+    const kZ = { board: 0.28, rf: 0.06, subboard: 0.24 }[bd.id] ?? 0.2;
+    const g = mk(bd.id, kZ);
+    const spec = { ...bd, x: X(bd.x), y: Y(bd.y), w: X(bd.w), h: Y(bd.h), z: hz * (bd.z ?? 0.15), seed: hashStr(p.id + n) };
+    if (bd.kind === 'sandwich') {   // 雙層主機板：兩片板子疊起來，中間一圈轉接板
+      const lower = buildBoard(g, R, { ...spec, kind: 'dense', z: -hz * 0.15, seed: spec.seed + 7 }, ctx);
+      const ring = ringMesh(spec.w * 0.96, spec.h * 0.96, 0.01, 0.008, hz * 0.28, mat('interposer', () => plastic('#2b3a2f', { roughness: 0.5 })));
+      ring.position.set(spec.x, spec.y, hz * 0.0); g.add(ring);
+      const upper = buildBoard(g, R, { ...spec, kind: 'dense', z: hz * 0.18 }, ctx);
+      void lower; shieldSpots.push(...upper.shields);   // 下層的晶片被上層擋住，只幫上層加屏蔽罩
+    } else shieldSpots.push(...buildBoard(g, R, spec, ctx).shields);
+    // 早期 Nokia 這類直立機：按鍵接點直接印在主機板正面（金色同心圓）
+    if (bd.keys && rig.pads.length) {
+      rig.pads.forEach((pd) => {
+        for (let i = 0; i < pd.cols * pd.rows; i++) {
+          const kx = pd.cx - pd.w / 2 + ((i % pd.cols) + 0.5) * (pd.w / pd.cols), ky = pd.cy + pd.h / 2 - (Math.floor(i / pd.cols) + 0.5) * (pd.h / pd.rows);
+          const rr = Math.min(pd.w / pd.cols, pd.h / pd.rows) * 0.3;
+          const disc = cz(g, M_.gold(), kx, ky, spec.z + Math.max(0.003, dm * 0.06) / 2 + 0.0012, rr, 0.0016); void disc;
+          cz(g, mat('keyring', () => plastic('#1d6b45')), kx, ky, spec.z + Math.max(0.003, dm * 0.06) / 2 + 0.0022, rr * 0.55, 0.0014);
+        }
+      });
     }
-    for (let i = 0; i < 12; i++) g.add(at(rbox(bw * 0.035, 0.004, 0.002, gold, 0.001), -bw * 0.4 + i * bw * 0.073, by - bh / 2 + 0.006, bz + bt / 2 + 0.001));
-  }
-  // 屏蔽罩
-  if (tier !== 'analog' && rig.chipSpots) {
+  });
+  rig.chipSpots = shieldSpots;
+
+  // 屏蔽罩：蓋在晶片群上的金屬罩，形狀跟著底下的晶片區
+  if (shieldSpots.length) {
     const g = mk('shield', 0.42);
-    rig.chipSpots.forEach((c) => {
-      g.add(at(rbox(c.cw * 1.15, c.ch * 1.15, 0.002, metal('#c8cdd4', { roughness: 0.4 }), 0.002), c.cx, c.cy, c.z));
-      g.add(at(rbox(c.cw * 0.9, c.ch * 0.9, 0.0012, metal('#aeb4bc', { roughness: 0.3 }), 0.001), c.cx, c.cy, c.z + 0.0014));
+    shieldSpots.forEach((c) => {
+      g.add(at(rbox(c.w, c.h, 0.003, mat('shieldA', () => metal('#c8cdd4', { roughness: 0.4 })), 0.002), c.cx, c.cy, c.z));
+      bx(g, mat('shieldB', () => metal('#aeb4bc', { roughness: 0.3 })), c.cx, c.cy, c.z + 0.0018, c.w * 0.18, c.h * 0.18, 0.0008);   // 吸取點
+      for (let i = 0; i < 6; i++) bx(g, M_.can2(), c.cx - c.w * 0.38 + i * c.w * 0.15, c.cy - c.h * 0.4, c.z + 0.0017, 0.004, 0.004, 0.0006);   // 散熱孔
     });
   }
+
   // 按鍵膠墊
   if (rig.pads.length) {
     const g = mk('membrane', 0.5);
@@ -1022,13 +1342,34 @@ function finishRig(rig) {
       }
     });
   }
-  // 螢幕模組
+  // 螢幕模組：LED 數字管、單色／彩色 LCD、觸控 LCD、AMOLED 各有不同的層
   if (rig.screen && rig.screen.mesh.parent === rig.front) {
-    const sm = rig.screen.mesh, gp = sm.geometry.parameters, g = mk('display', 0.68);
-    const th = Math.min(0.012, dm * 0.18);
-    g.add(at(rbox(gp.width, gp.height, th, plastic('#0d0f14', { roughness: 0.3 }), 0.004), sm.position.x, sm.position.y, hz - th / 2 - 0.001));
-    g.add(at(rbox(gp.width * 0.92, gp.height * 0.92, 0.0015, plastic('#26324a', { roughness: 0.2, metalness: 0.2 }), 0.002), sm.position.x, sm.position.y, hz + 0.0005 - 0.001));
-    g.add(at(rbox(gp.width * 0.3, 0.05, 0.002, plastic('#c97b2a', { roughness: 0.5 }), 0.001), sm.position.x, sm.position.y - gp.height / 2 - 0.02, hz - th));
+    const sm = rig.screen.mesh, gp = sm.geometry.parameters, g = mk('display', 0.68), sx = sm.position.x, sy = sm.position.y;
+    const th = Math.min(0.012, dm * 0.18), z1 = hz - th / 2 - 0.001;
+    const led = p.shape === 'brick' || p.shape === 'car' || p.shape === 'flip';
+    const oled = p.id === 'iphone12' || p.id === 'galaxy-s24' || p.id === 'galaxy-note';
+    if (led) {   // 一排紅色七段 LED 焊在小電路板上
+      bx(g, mat('ledpcb', () => plastic(G_OLD, { roughness: 0.55 })), sx, sy, z1 - th * 0.3, gp.width * 1.05, gp.height * 1.6, 0.003);
+      const n = 8, cw = gp.width / n;
+      for (let i = 0; i < n; i++) {
+        bx(g, mat('ledbody', () => plastic('#2a0d0d', { roughness: 0.3 })), sx - gp.width / 2 + (i + 0.5) * cw, sy, z1, cw * 0.86, gp.height * 0.95, th * 0.6);
+        bx(g, mat('ledseg', () => new THREE.MeshStandardMaterial({ color: '#ff4a3a', emissive: '#ff2a1a', emissiveIntensity: 0.9 })), sx - gp.width / 2 + (i + 0.5) * cw, sy, z1 + th * 0.31, cw * 0.4, gp.height * 0.6, 0.0008);
+      }
+      for (let i = 0; i < 10; i++) bx(g, M_.pin(), sx - gp.width * 0.45 + i * gp.width * 0.1, sy - gp.height * 0.8, z1 - th * 0.3, 0.003, 0.016, 0.003);
+    } else if (!smart) {   // 單色／彩色 LCD：玻璃、導光板、斑馬條（導電橡膠）
+      bx(g, mat('lcdframe', () => metal('#9aa0a8', { roughness: 0.4 })), sx, sy, z1 - th * 0.25, gp.width * 1.12, gp.height * 1.18, th * 0.5);
+      bx(g, mat('lightguide' + p.screen, () => plastic(p.screen === 'color' ? '#f2f5f8' : '#cfe9c8', { roughness: 0.3, emissive: p.screen === 'color' ? '#8899aa' : '#5a8a3a', emissiveIntensity: 0.35 })), sx, sy, z1 + th * 0.1, gp.width * 1.04, gp.height * 1.06, th * 0.25);
+      bx(g, mat('lcdglass' + p.screen, () => glassMat(p.screen === 'color' ? '#2a3550' : '#8fa07c', { roughness: 0.15, transparent: true, opacity: 0.85 })), sx, sy, z1 + th * 0.35, gp.width, gp.height, th * 0.2);
+      [-1, 1].forEach((sd) => bx(g, mat('zebra', () => rubber('#d9d2c2')), sx, sy + sd * gp.height * 0.56, z1 - th * 0.55, gp.width * 0.9, 0.006, th * 0.9));
+      for (let i = 0; i < 2; i++) bx(g, mat('bl', () => new THREE.MeshStandardMaterial({ color: '#ffe9a8', emissive: '#ffd36a', emissiveIntensity: 1 })), sx + (i ? 1 : -1) * gp.width * 0.53, sy - gp.height * 0.3, z1 + th * 0.1, 0.006, 0.006, th * 0.3);
+    } else {
+      // 觸控 LCD 比 AMOLED 多一層背光模組
+      if (!oled) bx(g, mat('backlight', () => metal('#d5d9de', { roughness: 0.35 })), sx, sy, z1 - th * 0.3, gp.width * 1.01, gp.height * 1.01, th * 0.45);
+      g.add(at(rbox(gp.width, gp.height, oled ? th * 0.5 : th * 0.4, plastic('#0d0f14', { roughness: 0.3 }), 0.004), sx, sy, z1 + th * 0.15));
+      g.add(at(rbox(gp.width * 0.98, gp.height * 0.98, 0.0015, plastic(oled ? '#1a1030' : '#26324a', { roughness: 0.2, metalness: 0.2 }), 0.002), sx, sy, hz + 0.0005 - 0.001));
+      bx(g, mat('touchflex', () => plastic('#c97b2a', { roughness: 0.5 })), sx + gp.width * 0.15, sy - gp.height / 2 - 0.018, z1 - th * 0.2, gp.width * 0.3, 0.04, 0.0015);
+      addConn(g, sx + gp.width * 0.15, sy - gp.height / 2 - 0.036, z1 - th * 0.4, gp.width * 0.14, 0.01);
+    }
   }
   // 相機模組
   if (rig.cams.length) {
@@ -1036,53 +1377,107 @@ function finishRig(rig) {
     rig.cams.forEach((c) => {
       g.add(at(rbox(c.r * 2.7, c.r * 2.7, ct, plastic('#1a1d22', { roughness: 0.4 }), 0.004), c.x, c.y, -hz + ct / 2));
       const b = at(cyl(c.r * 0.8, c.r * 0.8, ct * 0.7, metal('#555a62', { roughness: 0.3 })), c.x, c.y, -hz + ct * 0.35); b.rotation.x = Math.PI / 2; g.add(b);
+      cz(g, mat('camglass', () => glassMat('#14204a')), c.x, c.y, -hz - 0.0005, c.r * 0.55, 0.002);
+      bx(g, mat('camflex', () => plastic('#c97b2a', { roughness: 0.5 })), c.x + c.r * 1.6, c.y, -hz + ct * 0.8, c.r * 1.2, c.r * 0.7, 0.0015);
     });
   }
-  // 前感測器／前鏡頭
+  // 前感測器／前鏡頭（iPhone 5s 的 Touch ID 在 Home 鍵底下）
   if (smart && rig.screen && p.shape !== 'slider') {
     const g = mk('sensor', 0.8), sy = ih / 2 - 0.018, sx = p.id === 'iphone4' ? -0.075 : p.id === 'galaxy-note' ? -0.12 : 0;
     if (p.id === 'iphone12') { g.add(at(rbox(0.15, 0.022, 0.008, plastic('#14161b'), 0.004), 0, sy, hz - 0.006)); [-0.05, 0, 0.05].forEach((x) => { const c2 = at(cyl(0.006, 0.006, 0.01, metal('#4b5361')), x, sy, hz - 0.006); c2.rotation.x = Math.PI / 2; g.add(c2); }); }
+    else if (p.id === 'iphone5s') {
+      const hy = TOUCH.iphone5s.hy;
+      cz(g, mat('sapphire', () => glassMat('#1a1c20', { roughness: 0.05 })), 0, hy, hz - 0.004, 0.025, 0.003);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.029, 0.0045, 10, 40), metal('#e2dccd', { roughness: 0.2 })); ring.position.set(0, hy, hz - 0.003); g.add(ring);
+      bx(g, mat('tidflex', () => plastic('#c97b2a', { roughness: 0.5 })), 0.03, hy + 0.04, hz - 0.006, 0.014, 0.06, 0.0015);
+      const c2 = at(cyl(0.008, 0.008, 0.008, metal('#4b5361')), 0, sy, hz - 0.006); c2.rotation.x = Math.PI / 2; g.add(c2);
+    }
     else if (p.id !== 'iphone') { const c2 = at(cyl(0.01, 0.01, 0.01, metal('#4b5361')), sx, sy, hz - 0.006); c2.rotation.x = Math.PI / 2; g.add(c2); }
     else g.add(at(rbox(0.04, 0.012, 0.006, dark, 0.003), 0, sy, hz - 0.005));
   }
-  // 喇叭、麥克風（背負式電台的聽筒與麥克風在話筒裡，機身內沒有）
-  if (p.shape !== 'radio') {
-    const g = mk('audio', 0.14);
-    g.add(at(rbox(0.07, 0.012, 0.008, metal('#7c828c'), 0.003), 0, ih / 2 - 0.02, hz * 0.4));
-    g.add(at(rbox(iw * 0.3, 0.022, 0.012, dark, 0.004), iw * 0.22, -ih / 2 + 0.025, hz * 0.3));
-    g.add(axisZ(at(cyl(0.007, 0.007, 0.008, metal('#8a909a')), -iw * 0.25, -ih / 2 + 0.022, hz * 0.3)));
+  // 喇叭、麥克風：早期大哥大是圓形紙盆喇叭，Nokia 這類是小蜂鳴器，智慧型手機是長方形喇叭盒
+  if (L.audio !== 'none' && p.shape !== 'radio') {
+    const g = mk('audio', 0.14), kind = L.audio || 'box';
+    if (kind === 'cone') {
+      const r = Math.min(iw * 0.22, 0.06);
+      cz(g, mat('conerim', () => metal('#6d737c')), 0, ih / 2 - r - 0.01, hz * 0.45, r, 0.006);
+      const cone = new THREE.Mesh(mat('conegeo' + r.toFixed(3), () => new THREE.ConeGeometry(r * 0.9, r * 0.5, 24, 1, true)), mat('paper', () => plastic('#2b2621', { roughness: 0.9, side: THREE.DoubleSide })));
+      cone.rotation.x = -Math.PI / 2; cone.position.set(0, ih / 2 - r - 0.01, hz * 0.45 + 0.005); g.add(cone);
+      cz(g, M_.can2(), 0, ih / 2 - r - 0.01, hz * 0.45 - 0.008, r * 0.45, 0.012);
+      cz(g, mat('mic', () => metal('#8a909a')), -iw * 0.25, -ih / 2 + 0.03, hz * 0.3, 0.01, 0.01);
+    } else if (kind === 'buzzer' || kind === 'small') {
+      cz(g, mat('buzz', () => plastic('#1b1d21', { roughness: 0.4 })), 0, ih / 2 - 0.03, hz * 0.4, 0.022, 0.006);
+      cz(g, M_.pin(), 0, ih / 2 - 0.03, hz * 0.4 + 0.0035, 0.012, 0.0015);
+      cz(g, mat('mic', () => metal('#8a909a')), iw * 0.2, -ih / 2 + 0.02, hz * 0.3, 0.007, 0.008);
+    } else {
+      g.add(at(rbox(0.07, 0.012, 0.008, metal('#7c828c'), 0.003), 0, ih / 2 - 0.02, hz * 0.4));
+      g.add(at(rbox(iw * 0.3, 0.022, 0.012, dark, 0.004), iw * 0.22, -ih / 2 + 0.025, hz * 0.3));
+      g.add(axisZ(at(cyl(0.007, 0.007, 0.008, metal('#8a909a')), -iw * 0.25, -ih / 2 + 0.022, hz * 0.3)));
+    }
   }
-  // 震動馬達
+  // 震動馬達：iPhone 12 是線性的 Taptic Engine，其他是小圓餅馬達
   if (smart) {
     const g = mk('vib', 0.18);
-    if (p.id === 'iphone12') g.add(at(rbox(0.13, 0.045, 0.014, metal('#6f7681'), 0.004), iw * 0.2, -ih * 0.35, hz * 0.2));
+    if (p.id === 'iphone12') g.add(at(rbox(0.13, 0.045, 0.014, metal('#6f7681'), 0.004), -iw * 0.22, -ih * 0.42, hz * 0.2));
+    else if (p.id === 'iphone5s') g.add(at(rbox(0.06, 0.03, 0.012, metal('#7a808a'), 0.006), iw * 0.3, -ih * 0.4, hz * 0.2));
     else { const m = at(cyl(0.02, 0.02, 0.01, metal('#7a808a')), iw * 0.22, -ih * 0.34, hz * 0.2); m.rotation.x = Math.PI / 2; g.add(m); }
   }
   // 天線
-  if (tier !== 'analog') {
+  const ant = L.ant ?? (tier === 'analog' ? 'none' : 'strip');
+  if (ant === 'patch') {   // Nokia：背面上方一整片沖壓金屬天線，裝在黑色塑膠支架上
     const g = mk('antenna', -0.34);
-    g.add(at(rbox(iw * 0.7, 0.008, 0.0018, gold, 0.001), 0, ih / 2 - 0.012, -hz + 0.002));
-    g.add(at(rbox(iw * 0.7, 0.008, 0.0018, gold, 0.001), 0, -ih / 2 + 0.012, -hz + 0.002));
-    g.add(at(rbox(0.008, ih * 0.5, 0.0018, gold, 0.001), -iw / 2 + 0.012, ih * 0.1, -hz + 0.002));
+    bx(g, mat('antcarrier', () => plastic('#1a1c20', { roughness: 0.6 })), 0, ih * 0.36, -hz + dm * 0.12, iw * 0.86, ih * 0.22, dm * 0.24);
+    const plate = mat('antplate', () => metal('#d8b04e', { roughness: 0.3 }));
+    bx(g, plate, -iw * 0.18, ih * 0.38, -hz + 0.001, iw * 0.42, ih * 0.15, 0.0015);
+    bx(g, plate, iw * 0.2, ih * 0.33, -hz + 0.001, iw * 0.34, ih * 0.07, 0.0015);
+    bx(g, plate, iw * 0.2, ih * 0.42, -hz + 0.001, iw * 0.34, ih * 0.03, 0.0015);
+    [-0.1, 0.1].forEach((fx) => bx(g, M_.gold(), iw * fx, ih * 0.27, -hz + dm * 0.2, 0.006, 0.006, dm * 0.3));   // 彈片接點
+  } else if (ant === 'window') {   // 第一代 iPhone：底部黑色塑膠窗口下面的天線
+    const g = mk('antenna', -0.34);
+    bx(g, mat('antwin', () => plastic('#121316', { roughness: 0.5 })), 0, -ih / 2 + ih * 0.08, -hz + 0.003, iw * 0.92, ih * 0.14, 0.004);
+    for (let i = 0; i < 3; i++) bx(g, M_.gold(), 0, -ih / 2 + ih * (0.04 + i * 0.04), -hz + 0.0055, iw * (0.8 - i * 0.15), 0.006, 0.0015);
+  } else if (ant === 'strip') {
+    const g = mk('antenna', -0.34), am = mat('antflex', () => plastic('#c98a2a', { roughness: 0.45 }));
+    bx(g, am, 0, ih / 2 - 0.012, -hz + 0.002, iw * 0.7, 0.01, 0.0018);
+    bx(g, am, 0, -ih / 2 + 0.012, -hz + 0.002, iw * 0.7, 0.01, 0.0018);
+    bx(g, M_.gold(), -iw / 2 + 0.012, ih * 0.1, -hz + 0.002, 0.008, ih * 0.5, 0.0018);
+    [-0.3, 0.3].forEach((fx) => addConn(g, iw * fx, ih / 2 - 0.03, -hz + 0.003, 0.025, 0.01));
+    if (L.nfc) { const nfc = new THREE.Mesh(new THREE.RingGeometry(iw * 0.18, iw * 0.21, 4, 1), M_.copper()); nfc.rotation.z = Math.PI / 4; nfc.position.set(0, -ih * 0.04, -hz - 0.001); g.add(nfc); }
   }
   // SIM 卡槽
   if (SIM_IDS.includes(p.id)) {
-    const g = mk('sim', -0.24);
-    g.add(at(rbox(0.03, 0.055, 0.003, metal('#b9bec6'), 0.001), iw / 2 - 0.022, ih * 0.1, 0));
-    g.add(at(rbox(0.018, 0.024, 0.0015, gold, 0.001), iw / 2 - 0.022, ih * 0.1, 0.0022));
+    const g = mk('sim', -0.24), sx2 = p.id.startsWith('nokia') || p.id === 'siemens-s10' ? 0 : iw / 2 - 0.022, sy2 = p.id.startsWith('nokia') || p.id === 'siemens-s10' ? -ih * 0.05 : ih * 0.1;
+    g.add(at(rbox(0.03, 0.055, 0.003, metal('#b9bec6'), 0.001), sx2, sy2, 0));
+    g.add(at(rbox(0.018, 0.024, 0.0015, gold, 0.001), sx2, sy2, 0.0022));
   }
   // 無線充電線圈
-  if (modern) {
-    const g = mk('coil', -0.82), R = Math.min(iw, ih) * 0.22;
-    const tr = new THREE.Mesh(new THREE.TorusGeometry(R, 0.004, 8, 48), metal('#d9893a', { roughness: 0.35 })); tr.position.set(0, ih * 0.05, -hz + 0.004); g.add(tr);
-    const tr2 = tr.clone(); tr2.scale.setScalar(0.72); g.add(tr2);
-    if (p.id === 'iphone12') for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; const m = rbox(0.018, 0.01, 0.003, metal('#4a4f58'), 0.001); m.position.set(Math.cos(a) * R * 1.3, ih * 0.05 + Math.sin(a) * R * 1.3, -hz + 0.004); m.rotation.z = a + Math.PI / 2; g.add(m); }
+  if (L.coil) {
+    const g = mk('coil', -0.82), R2 = Math.min(iw, ih) * 0.22, cy = L.coil === 'magsafe' ? ih * 0.0 : -ih * 0.05;
+    for (let i = 0; i < 4; i++) { const tr = new THREE.Mesh(new THREE.TorusGeometry(R2 * (1 - i * 0.12), 0.0025, 6, 48), M_.copper()); tr.position.set(0, cy, -hz + 0.004); g.add(tr); }
+    g.add(at(new THREE.Mesh(new THREE.CircleGeometry(R2 * 1.1, 40), mat('ferrite', () => plastic('#2a2c30', { roughness: 0.8 }))), 0, cy, -hz + 0.0055));
+    if (L.coil === 'magsafe') for (let i = 0; i < 18; i++) { const a = (i / 18) * Math.PI * 2; const m = rbox(0.016, 0.01, 0.003, metal('#4a4f58'), 0.001); m.position.set(Math.cos(a) * R2 * 1.3, cy + Math.sin(a) * R2 * 1.3, -hz + 0.004); m.rotation.z = a + Math.PI / 2; g.add(m); }
   }
-  // 均熱板
-  if (p.id === 'galaxy-s24') { const g = mk('heat', 0.54); g.add(at(rbox(iw * 0.6, ih * 0.38, 0.0025, metal('#c98a5a', { roughness: 0.35 }), 0.004), 0, ih * 0.2, hz - 0.016)); }
+  // 散熱：S24 的均熱板，車用電話的鋁散熱鰭片
+  if (L.heat === 'vc') { const g = mk('heat', 0.54); g.add(at(rbox(iw * 0.6, ih * 0.5, 0.0025, metal('#c98a5a', { roughness: 0.35 }), 0.004), 0, ih * 0.2, hz - 0.016)); }
+  if (L.heat === 'fins') {
+    const g = mk('heat', -0.5), fm = mat('fins', () => metal('#b8bcc2', { roughness: 0.5 }));
+    bx(g, fm, iw * 0.3, 0, -hz + 0.006, iw * 0.36, ih * 0.86, 0.012);
+    for (let i = 0; i < 9; i++) bx(g, fm, iw * 0.3 - iw * 0.16 + i * iw * 0.04, 0, -hz + 0.012 + dm * 0.15, 0.006, ih * 0.84, dm * 0.3);
+  }
+  // 排線：StarTAC 穿過轉軸接到上蓋；S24、Note 從主機板接到底部副板
+  if (L.flex) {
+    const g = mk('flex', 0.1), fm = mat('flexB', () => plastic('#d18a2c', { roughness: 0.45, side: THREE.DoubleSide }));
+    if (L.flex === 'hinge') {
+      const curve = new THREE.CatmullRomCurve3([V(0, ih * 0.3, hz * 0.2), V(0, ih * 0.48, hz * 0.3), V(0, ih / 2 + 0.03, hz * 0.9), V(0, ih / 2 + 0.06, hz * 1.6)]);
+      const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 24, 0.012, 4), fm); tube.scale.set(2.2, 1, 0.25); tube.position.z = hz * 0.15; g.add(tube);
+      addConn(g, 0, ih * 0.3, hz * 0.2, 0.05, 0.014);
+    } else {
+      bx(g, fm, iw * 0.4, -ih * 0.02, hz * 0.05, iw * 0.08, ih * 0.68, 0.0015);
+      addConn(g, iw * 0.4, ih * 0.3, hz * 0.05, iw * 0.1, 0.012); addConn(g, iw * 0.4, -ih * 0.34, hz * 0.05, iw * 0.1, 0.012);
+    }
+  }
   // builder 另外交代的零件（S Pen）
   rig.queued.forEach((q) => { parts.push({ id: q.id, group: q.group, k: q.k, z0: 0 }); });
-
   // 登錄：邊界框、高亮框、標籤錨點、導引線
   rig.root.updateMatrixWorld(true);
   const gMat = new THREE.LineDashedMaterial({ color: '#7db4ff', dashSize: 0.025, gapSize: 0.018, transparent: true, opacity: 0 });
