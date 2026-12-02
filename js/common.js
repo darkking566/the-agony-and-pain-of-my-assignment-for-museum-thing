@@ -6,7 +6,8 @@
     { href: 'exhibit.html', label: '展覽', key: 'exhibit' },
     { href: 'quiz.html', label: '心理測驗', key: 'quiz' },
     { href: 'people.html', label: '人物', key: 'people' },
-    { href: 'issues.html', label: '議題與來源', key: 'issues' }
+    { href: 'issues.html', label: '議題與來源', key: 'issues' },
+    { href: 'qr.html', label: 'QR Code', key: 'qr' }
   ];
   const here = document.body.dataset.page || (document.getElementById('home-root') ? 'home' : '');
 

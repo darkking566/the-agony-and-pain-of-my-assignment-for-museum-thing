@@ -15,6 +15,7 @@
 | `quiz.html` | 心理測驗 |
 | `people.html` | 關鍵人物 |
 | `issues.html` | 議題、資料來源與圖片授權 |
+| `qr.html` | 網站 QR Code，給現場聽眾掃描 |
 | `facts.html` | 資料核對表（已核對／說法不一／待查證） |
 | `404.html` | 找不到頁面 |
 
