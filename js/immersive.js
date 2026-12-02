@@ -164,7 +164,7 @@ export async function openExperience({ script, phone, onExit, onComplete }) {
 
   /* ---------- 視角：拖曳 + 陀螺儀 ---------- */
   let yaw = world.view.yaw, pitch = world.view.pitch;
-  let gyro = false, gyroQ = null, yawOffset = 0, lastDrag = -1e9;
+  let gyro = false, gyroQ = null, yawOffset = 0, pitchOffset = 0, lastDrag = -1e9;
   let autoTurn = null; // { yaw, pitch }
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const el = renderer.domElement;
@@ -178,7 +178,7 @@ export async function openExperience({ script, phone, onExit, onComplete }) {
     const k = (camera.fov * Math.PI / 180) / el.clientHeight;
     const dx = (e.clientX - drag.x) * k, dy = (e.clientY - drag.y) * k;
     drag.x = e.clientX; drag.y = e.clientY;
-    if (gyro) yawOffset += dx;
+    if (gyro) { yawOffset += dx; pitchOffset = clampPitchOffset(pitchOffset + dy); }
     else { yaw += dx; pitch = clampPitch(pitch + dy); }
     lastDrag = performance.now();
     autoTurn = null;
@@ -189,6 +189,7 @@ export async function openExperience({ script, phone, onExit, onComplete }) {
   });
   el.addEventListener('pointercancel', () => { drag = null; });
   const clampPitch = (p) => Math.max(-1.2, Math.min(1.25, p));
+  const clampPitchOffset = (p) => Math.max(-1.4, Math.min(1.4, p));
 
   const keys = new Set();
   function onKey(e) {
@@ -203,6 +204,7 @@ export async function openExperience({ script, phone, onExit, onComplete }) {
   // 陀螺儀（iPhone 需要使用者按按鈕授權；Claude 預覽頁面裡會被擋，改用拖曳）
   const euler = new THREE.Euler(), q0 = new THREE.Quaternion(), qFix = new THREE.Quaternion(-Math.sqrt(0.5), 0, 0, Math.sqrt(0.5));
   const zee = new THREE.Vector3(0, 0, 1);
+  const gyroFwd = new THREE.Vector3(), gyroRight = new THREE.Vector3(), gyroTilt = new THREE.Quaternion();
   function onOrient(e) {
     if (e.alpha == null) return;
     const d = Math.PI / 180;
@@ -227,6 +229,7 @@ export async function openExperience({ script, phone, onExit, onComplete }) {
       if (gyroQ) {
         const f = new THREE.Vector3(0, 0, -1).applyQuaternion(gyroQ);
         yawOffset = yaw - Math.atan2(-f.x, -f.z);
+        pitchOffset = 0;
         gyro = true;
         ui.gyroBtn.textContent = '體感：開';
         return;
@@ -458,8 +461,8 @@ export async function openExperience({ script, phone, onExit, onComplete }) {
       const s = dt * 1.6;
       if (keys.has('ArrowLeft')) gyro ? yawOffset += s : yaw += s;
       if (keys.has('ArrowRight')) gyro ? yawOffset -= s : yaw -= s;
-      if (keys.has('ArrowUp') && !gyro) pitch = clampPitch(pitch + s);
-      if (keys.has('ArrowDown') && !gyro) pitch = clampPitch(pitch - s);
+      if (keys.has('ArrowUp')) gyro ? pitchOffset = clampPitchOffset(pitchOffset + s) : pitch = clampPitch(pitch + s);
+      if (keys.has('ArrowDown')) gyro ? pitchOffset = clampPitchOffset(pitchOffset - s) : pitch = clampPitch(pitch - s);
     }
     if (mode === 'play' && focusId && autoTurn && !gyro) {
       const want = dirTo(world.focus[focusId]());
@@ -495,6 +498,16 @@ export async function openExperience({ script, phone, onExit, onComplete }) {
     camera.position.copy(camPos);
     if (gyro && gyroQ) {
       camera.quaternion.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, yawOffset).multiply(gyroQ);
+      // 體感模式下的上下微調：繞水平軸轉，最後的俯仰角仍限制在範圍內，不會翻過頭頂
+      if (pitchOffset) {
+        gyroFwd.set(0, 0, -1).applyQuaternion(camera.quaternion);
+        gyroRight.crossVectors(gyroFwd, THREE.Object3D.DEFAULT_UP);
+        if (gyroRight.lengthSq() > 1e-6) {
+          const p = Math.asin(Math.max(-1, Math.min(1, gyroFwd.y)));
+          gyroTilt.setFromAxisAngle(gyroRight.normalize(), clampPitch(p + pitchOffset) - p);
+          camera.quaternion.premultiply(gyroTilt);
+        }
+      }
     } else {
       camera.rotation.set(pitch, yaw, 0, 'YXZ');
     }
