@@ -250,6 +250,74 @@
     paint();
   })();
 
+  /* ---------- 開場：滑鼠經過留下訊號波紋 ---------- */
+  // 只在首頁與深色頁首出現；沒有游標、偏好減少動態時不演。沒有波紋時就停止繪製。
+  if (FINE && !RM) {
+    $$('.hero, .page-head.dark').forEach(function (h) {
+      var cv = document.createElement('canvas');
+      cv.className = 'sig-trail';
+      cv.setAttribute('aria-hidden', 'true');
+      var g = cv.getContext('2d');
+      if (!g) return;
+      h.insertBefore(cv, h.firstChild);
+      var LIFE = 1100, GAP = 26, MAX = 28;
+      var waves = [], last = null, running = false, w = 0, hgt = 0;
+
+      function size() {
+        var r = h.getBoundingClientRect();
+        var dpr = Math.min(2, window.devicePixelRatio || 1);
+        w = r.width; hgt = r.height;
+        cv.width = Math.round(w * dpr); cv.height = Math.round(hgt * dpr);
+        g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      function frame(now) {
+        g.clearRect(0, 0, w, hgt);
+        waves = waves.filter(function (v) { return now - v.t < LIFE; });
+        waves.forEach(function (v) {
+          var k = (now - v.t) / LIFE;                 // 0 → 1
+          for (var i = 0; i < 3; i++) {               // 三道圈，像訊號一格一格往外傳
+            var ki = k - i * 0.16;
+            if (ki <= 0) continue;
+            var e = 1 - Math.pow(1 - ki, 3);
+            var a = (1 - ki) * 0.55 * v.s;
+            g.beginPath();
+            g.arc(v.x, v.y, 4 + e * 46 * v.s, 0, Math.PI * 2);
+            g.strokeStyle = 'rgba(125, 190, 255,' + a.toFixed(3) + ')';
+            g.lineWidth = 1.4 - ki * 0.8;
+            g.stroke();
+          }
+          g.beginPath();                              // 中心的小光點
+          g.arc(v.x, v.y, 1.8, 0, Math.PI * 2);
+          g.fillStyle = 'rgba(200, 228, 255,' + ((1 - k) * 0.8).toFixed(3) + ')';
+          g.fill();
+        });
+        if (waves.length) requestAnimationFrame(frame);
+        else { running = false; g.clearRect(0, 0, w, hgt); }
+      }
+      h.addEventListener('pointerenter', function (e) {
+        if (e.pointerType === 'touch') return;
+        size(); last = null;
+      });
+      h.addEventListener('pointermove', function (e) {
+        if (e.pointerType === 'touch') return;
+        if (!w) size();
+        var r = h.getBoundingClientRect();
+        var x = e.clientX - r.left, y = e.clientY - r.top, s = 0.7;
+        if (last) {
+          var dx = x - last.x, dy = y - last.y, dist = Math.sqrt(dx * dx + dy * dy);
+          if (dist < GAP) return;
+          s = Math.min(1, 0.55 + dist / 160);         // 移得快，波紋稍大
+        }
+        last = { x: x, y: y };
+        waves.push({ x: x, y: y, t: performance.now(), s: s });
+        if (waves.length > MAX) waves.shift();
+        if (!running) { running = true; requestAnimationFrame(frame); }
+      }, { passive: true });
+      h.addEventListener('pointerleave', function () { last = null; });
+      addEventListener('resize', raf(function () { if (running) size(); else w = 0; }));
+    });
+  }
+
   /* ---------- 圖片：載入時先模糊，載好再淡入 ---------- */
   (function () {
     function watch(root) {
