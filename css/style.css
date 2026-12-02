@@ -419,3 +419,11 @@ body::before {
   .fact-src a::after { content: ""; position: absolute; inset: -8px -4px; }
   .nav-links a::after, .brand::after, #site-footer a::after { content: ""; position: absolute; inset: -8px -6px; }
 }
+
+/* QR Code 頁：給現場聽眾掃描，置中、夠大，深色模式下也保留白底以便辨識 */
+.qr-page .wrap { text-align: center; }
+.qr-page .sub { max-width: 34em; margin-inline: auto; }
+.qr-card { margin: 40px auto 20px; width: min(78vw, 60vh, 420px); padding: 0; background: #fff; border-radius: 20px; overflow: hidden; }
+.qr-card img { display: block; width: 100%; height: auto; image-rendering: pixelated; }
+.qr-url { margin: 0; font-size: 14px; word-break: break-all; }
+.qr-url a { color: var(--muted); }
