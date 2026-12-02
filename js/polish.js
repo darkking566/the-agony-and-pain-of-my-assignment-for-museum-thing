@@ -250,8 +250,9 @@
     paint();
   })();
 
-  /* ---------- 開場：滑鼠經過留下訊號波紋 ---------- */
-  // 只在首頁與深色頁首出現；沒有游標、偏好減少動態時不演。沒有波紋時就停止繪製。
+  /* ---------- 開場：滑鼠經過留下彩色像素方塊 ---------- */
+  // 方塊對齊 12px 格線，像早期手機螢幕的像素；顏色依序走過七個年代（調亮，才看得清楚）。
+  // 只在首頁與深色頁首出現；沒有游標、偏好減少動態時不演。方塊全部消失後就停止繪製。
   if (FINE && !RM) {
     $$('.hero, .page-head.dark').forEach(function (h) {
       var cv = document.createElement('canvas');
@@ -260,8 +261,9 @@
       var g = cv.getContext('2d');
       if (!g) return;
       h.insertBefore(cv, h.firstChild);
-      var LIFE = 1100, GAP = 26, MAX = 28;
-      var waves = [], last = null, running = false, w = 0, hgt = 0;
+      var COLORS = ['#d8a76b', '#f28c4e', '#f2627c', '#3fcf9f', '#4aaaf2', '#8d92ff', '#2ccbe0'];
+      var CELL = 12, SIZE = 10, LIFE = 750, STEP = 9, MAX = 140;
+      var bits = [], last = null, running = false, w = 0, hgt = 0, hue = 0, seen = {};
 
       function size() {
         var r = h.getBoundingClientRect();
@@ -270,29 +272,30 @@
         cv.width = Math.round(w * dpr); cv.height = Math.round(hgt * dpr);
         g.setTransform(dpr, 0, 0, dpr, 0, 0);
       }
+      function drop(x, y, now) {
+        var cx = Math.floor(x / CELL) + Math.round(Math.random() * 2 - 1);
+        var cy = Math.floor(y / CELL) + Math.round(Math.random() * 2 - 1);
+        var key = cx + ',' + cy;
+        if (seen[key] && now - seen[key] < LIFE * 0.5) return;
+        seen[key] = now;
+        bits.push({ x: cx * CELL, y: cy * CELL, t: now, c: COLORS[Math.floor(hue / 4) % COLORS.length] });
+        hue++;
+        if (bits.length > MAX) bits.shift();
+      }
       function frame(now) {
         g.clearRect(0, 0, w, hgt);
-        waves = waves.filter(function (v) { return now - v.t < LIFE; });
-        waves.forEach(function (v) {
-          var k = (now - v.t) / LIFE;                 // 0 → 1
-          for (var i = 0; i < 3; i++) {               // 三道圈，像訊號一格一格往外傳
-            var ki = k - i * 0.16;
-            if (ki <= 0) continue;
-            var e = 1 - Math.pow(1 - ki, 3);
-            var a = (1 - ki) * 0.55 * v.s;
-            g.beginPath();
-            g.arc(v.x, v.y, 4 + e * 46 * v.s, 0, Math.PI * 2);
-            g.strokeStyle = 'rgba(125, 190, 255,' + a.toFixed(3) + ')';
-            g.lineWidth = 1.4 - ki * 0.8;
-            g.stroke();
-          }
-          g.beginPath();                              // 中心的小光點
-          g.arc(v.x, v.y, 1.8, 0, Math.PI * 2);
-          g.fillStyle = 'rgba(200, 228, 255,' + ((1 - k) * 0.8).toFixed(3) + ')';
-          g.fill();
+        bits = bits.filter(function (b) { return now - b.t < LIFE; });
+        bits.forEach(function (b) {
+          var k = (now - b.t) / LIFE;                 // 0 → 1
+          var s = SIZE * (k < 0.15 ? 0.6 + k / 0.15 * 0.4 : 1 - (k - 0.15) / 0.85 * 0.6);
+          var o = (SIZE - s) / 2;
+          g.globalAlpha = k < 0.15 ? 0.95 : 0.95 * (1 - (k - 0.15) / 0.85);
+          g.fillStyle = b.c;
+          g.fillRect(b.x + o, b.y + o + k * 6, s, s); // 一邊縮小一邊微微往下掉
         });
-        if (waves.length) requestAnimationFrame(frame);
-        else { running = false; g.clearRect(0, 0, w, hgt); }
+        g.globalAlpha = 1;
+        if (bits.length) requestAnimationFrame(frame);
+        else { running = false; seen = {}; g.clearRect(0, 0, w, hgt); }
       }
       h.addEventListener('pointerenter', function (e) {
         if (e.pointerType === 'touch') return;
@@ -302,15 +305,12 @@
         if (e.pointerType === 'touch') return;
         if (!w) size();
         var r = h.getBoundingClientRect();
-        var x = e.clientX - r.left, y = e.clientY - r.top, s = 0.7;
-        if (last) {
-          var dx = x - last.x, dy = y - last.y, dist = Math.sqrt(dx * dx + dy * dy);
-          if (dist < GAP) return;
-          s = Math.min(1, 0.55 + dist / 160);         // 移得快，波紋稍大
-        }
+        var x = e.clientX - r.left, y = e.clientY - r.top, now = performance.now();
+        if (!last) { drop(x, y, now); last = { x: x, y: y }; }
+        var dx = x - last.x, dy = y - last.y, dist = Math.sqrt(dx * dx + dy * dy);
+        if (dist < STEP) return;
+        for (var d = STEP; d <= dist; d += STEP) drop(last.x + dx * d / dist, last.y + dy * d / dist, now);
         last = { x: x, y: y };
-        waves.push({ x: x, y: y, t: performance.now(), s: s });
-        if (waves.length > MAX) waves.shift();
         if (!running) { running = true; requestAnimationFrame(frame); }
       }, { passive: true });
       h.addEventListener('pointerleave', function () { last = null; });
